@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, Lean 4 formalization, or manuscript, please cite it as below."
+title: "Computational and Formal Verification of Shafarevich-Tate Finiteness on Rank-2 Prime-Conductor Elliptic Curves"
+version: "1.0.0"
+date-released: 2026-12-06
+license:
+  - MIT
+  - CC-BY-4.0
+authors:
+  - family-names: "[Author Name]"
+    orcid: "https://orcid.org/0000-0000-0000-0000"
+    email: "[author@example.org]"
+abstract: >-
+  Archival code, precomputed modular-symbol tables, PARI/GP and C++ verification
+  suites, and pure Lean 4.36.0 machine-checked kernel proofs establishing Sha[p^oo] = 0
+  for all 5,133 primes p < 50,000 and all 28 supersingular primes < 100,000 on 389a1,
+  unconditional p-adic BSD divisibility via Kurihara pairs and Skinner-Urban across
+  rank-2 prime-conductor elliptic curves N < 1,000, and formalization of the Kolyvagin
+  derivative point P_19^Kol over Q(sqrt(-7)).
+keywords:
+  - Birch and Swinnerton-Dyer conjecture
+  - elliptic curves of rank two
+  - Shafarevich-Tate group
+  - p-adic L-functions
+  - Kurihara numbers
+  - Lean 4 formal verification

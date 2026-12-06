@@ -1,0 +1,21 @@
+name = "bsd_rank2"
+srcDir = "lean"
+defaultTargets = ["BSDRank2", "Audit"]
+
+[[lean_lib]]
+name = "BSDRank2CertsBase"
+
+[[lean_lib]]
+name = "BSDRank2CertsMid"
+
+[[lean_lib]]
+name = "BSDRank2Certs"
+
+[[lean_lib]]
+name = "BSDRank2"
+
+[[lean_lib]]
+name = "Audit"
+
+[[lean_lib]]
+name = "OpenConjecture"

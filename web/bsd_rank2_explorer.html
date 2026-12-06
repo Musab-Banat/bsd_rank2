@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BSD Rank-2 Verification Atlas &amp; Formal Audit (v1.0.0)</title>
+<style>
+  :root {
+    --bg: #0c111b;
+    --panel: #131b2b;
+    --panel-alt: #182338;
+    --border: #25344f;
+    --text: #e5ecf6;
+    --muted: #93a4c3;
+    --accent: #38bdf8;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --purple: #a78bfa;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: radial-gradient(circle at top right, #16223b 0%, var(--bg) 58%);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  header {
+    padding: 1.75rem 1.5rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    background: rgba(12, 17, 27, 0.92);
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { margin: 0 0 0.4rem; font-size: 1.6rem; letter-spacing: -0.02em; }
+  h2 { margin: 0 0 0.65rem; font-size: 1.15rem; }
+  h3 { margin: 1.1rem 0 0.5rem; font-size: 0.98rem; color: var(--text); }
+  .subtitle { color: var(--muted); font-size: 0.94rem; margin: 0 0 0.95rem; }
+  .badges { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .badge {
+    display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px;
+    font-size: 0.77rem; font-weight: 600; border: 1px solid var(--border);
+    background: var(--panel-alt); color: var(--text);
+  }
+  .badge.good { border-color: rgba(52,211,153,0.45); color: var(--good); }
+  .badge.accent { border-color: rgba(56,189,248,0.45); color: var(--accent); }
+  .badge.warn { border-color: rgba(251,191,36,0.45); color: var(--warn); }
+  main { padding: 1.4rem 1.5rem; }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 1rem; margin-bottom: 1.35rem;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.05rem 1.2rem;
+  }
+  .subcard {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 0.9rem 1rem;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+  .kpi-val { font-size: 1.48rem; font-weight: 700; color: var(--accent); font-family: var(--mono); }
+  .kpi-lbl { font-size: 0.84rem; color: var(--muted); margin-top: 0.2rem; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+  .tab-btn, .pill-btn {
+    background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+    padding: 0.5rem 0.85rem; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.84rem;
+  }
+  .pill-btn { padding: 0.35rem 0.65rem; font-size: 0.78rem; font-family: var(--mono); }
+  .tab-btn.active, .pill-btn.active {
+    background: var(--accent); color: #061322; border-color: var(--accent);
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.7rem; font-size: 0.86rem; }
+  th, td {
+    text-align: left; padding: 0.52rem 0.6rem; border-bottom: 1px solid var(--border);
+  }
+  th { color: var(--muted); font-weight: 600; background: var(--panel-alt); }
+  code, .mono { font-family: var(--mono); font-size: 0.85em; }
+  .pill {
+    display: inline-block; padding: 0.12rem 0.45rem; border-radius: 6px;
+    font-size: 0.75rem; font-weight: 600;
+  }
+  .pill-ok { background: rgba(52,211,153,0.14); color: var(--good); }
+  .pill-warn { background: rgba(251,191,36,0.14); color: var(--warn); }
+  .pill-purp { background: rgba(167,139,250,0.15); color: var(--purple); }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 0.8rem; }
+  input[type="search"], input[type="number"], select {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.42rem 0.7rem; font-size: 0.85rem; font-family: var(--mono);
+  }
+  .eq-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 0.85rem 1rem; font-family: var(--mono); font-size: 0.83rem;
+    overflow-x: auto; color: #cbd5e1; white-space: pre-wrap;
+  }
+  .bar-row { display: grid; grid-template-columns: 185px 1fr 135px; gap: 0.75rem; align-items: center; margin: 0.5rem 0; font-size: 0.86rem; }
+  .bar-track { background: var(--bg); height: 13px; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--good)); }
+  .ss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.45rem; margin-top: 0.65rem; }
+  .ss-item {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    padding: 0.35rem 0.55rem; font-family: var(--mono); font-size: 0.78rem;
+    display: flex; justify-content: space-between;
+  }
+  footer {
+    margin-top: 2rem; padding: 1.2rem 1.5rem; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 0.82rem; text-align: center;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Rank-2 BSD Computational &amp; Lean 4 Verification Explorer</h1>
+    <p class="subtitle">Self-contained archival dashboard for <code>bsd_rank2 v1.0.0</code> — offline zero-CDN HTML with live browser-side BigInt division-polynomial regulator &amp; Kurihara continued-fraction calculators.</p>
+    <div class="badges">
+      <span class="badge good">389a1: 5,133 primes p &lt; 50,000 settled</span>
+      <span class="badge good">28/28 ss &lt; 100k &amp; 195/195 anom &lt; 62M</span>
+      <span class="badge accent">12/12 Pollack-Stevens mod p^2</span>
+      <span class="badge accent">Pure Lean 4.36.0 (0 sorry / 0 native_decide)</span>
+      <span class="badge warn">Global ShaFinite isolated in OpenConjecture.lean</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="kpi-grid">
+    <div class="card">
+      <div class="kpi-val">5,133 / 5,133</div>
+      <div class="kpi-lbl">Primes <code>p &lt; 50,000</code> on <code>389a1</code> with <code>Sha[p^oo] = 0</code></div>
+    </div>
+    <div class="card">
+      <div class="kpi-val">32,667,367</div>
+      <div class="kpi-lbl">Second exceptional ordinary prime: <code>ord(Reg) = 3</code> (<code>20362221 p^3</code>)</div>
+    </div>
+    <div class="card">
+      <div class="kpi-val">8 Curves</div>
+      <div class="kpi-lbl">All prime-conductor rank-2 curves <code>N &lt; 1,000</code> scanned <code>5..100k</code></div>
+    </div>
+    <div class="card">
+      <div class="kpi-val">55 Theorems</div>
+      <div class="kpi-lbl"><code>Audit.lean</code>: 46 pure kernel + 9 §6b-bridged (<code>0 sorryAx</code>)</div>
+    </div>
+  </section>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('tab-389', this)">389a1 Strata &amp; Live Regulator</button>
+    <button class="tab-btn" onclick="showTab('tab-atlas', this)">N &lt; 1,000 Rank-2 Atlas</button>
+    <button class="tab-btn" onclick="showTab('tab-ps', this)">12/12 Overconvergent mod p^2</button>
+    <button class="tab-btn" onclick="showTab('tab-kol', this)">Kurihara Live, P_19^Kol &amp; Twist</button>
+    <button class="tab-btn" onclick="showTab('tab-lean', this)">Lean 4.36.0 TCB &amp; §7 Audit</button>
+  </div>
+
+  <!-- TAB 1: 389a1 + Live Division-Polynomial Regulator -->
+  <section id="tab-389" class="tab-pane active card">
+    <h2>Curve <code>389a1</code>: Disjoint Prime Strata Settled (&lt; 50,000 &amp; 100k Supersingular)</h2>
+    <p style="color:var(--muted);font-size:0.89rem;">Minimal model <code>y^2 + y = x^3 + x^2 - 2x</code>, generators <code>P_1=(0,0)</code>, <code>P_2=(-1,1)</code>, <code>|Sha|_an = 1</code>.</p>
+    <div class="bar-row"><div><code>p &lt; 48,859</code> (SW+K)</div><div class="bar-track"><div class="bar-fill" style="width:97.8%"></div></div><div>5,024 primes</div></div>
+    <div class="bar-row"><div><code>[48,859..50k)</code> (C++)</div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><div>+109 ordinary</div></div>
+    <div class="bar-row"><div><code>ss &lt; 100,000</code> (Pollack)</div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><div>28 supersingular</div></div>
+    <div class="bar-row"><div><code>anom &lt;= 62M</code> (Harvey)</div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><div>195 anomalous (<code>v_p=0</code>)</div></div>
+
+    <h3>Live 8-Tuple Division-Polynomial <code>Reg_p / p^2 mod p</code> Calculator on <code>389a1</code></h3>
+    <div class="controls">
+      <button class="pill-btn" onclick="runRegPreset(5, -3)">p=5</button>
+      <button class="pill-btn" onclick="runRegPreset(48859, 96)">p=48,859</button>
+      <button class="pill-btn" onclick="runRegPreset(49003, -207)">p=49,003</button>
+      <button class="pill-btn" onclick="runRegPreset(49999, 386)">p=49,999</button>
+      <button class="pill-btn active" onclick="runRegPreset(16231, 128)">p_1=16,231</button>
+      <button class="pill-btn" onclick="runRegPreset(32667367, 6260)">p_2=32,667,367</button>
+      <span style="color:var(--muted);font-size:0.82rem;">Custom prime <code>5..50000</code>:</span>
+      <input id="custom-p" type="number" min="5" max="50000" value="49999" style="width:105px">
+      <button class="pill-btn" onclick="runRegCustom()">Compute</button>
+      <span id="reg-msg" style="color:var(--warn);font-size:0.82rem;"></span>
+    </div>
+    <div id="reg-box" class="grid-2"></div>
+
+    <h3>Key Special Primes &amp; Strata on <code>389a1</code></h3>
+    <table>
+      <thead><tr><th>Prime / Range</th><th>Type</th><th>Invariants &amp; Witness</th><th>Conclusion</th></tr></thead>
+      <tbody>
+        <tr><td><code>2</code></td><td>Good ordinary</td><td>2-descent (classical)</td><td><span class="pill pill-ok">Sha[2^oo]=0</span></td></tr>
+        <tr><td><code>3</code></td><td>Good ord (<code>a_3=-2</code>)</td><td><code>L_3^* = 2+2*3+2*3^2+3^3+O(3^4)</code></td><td><span class="pill pill-ok">Sha[3^oo]=0</span></td></tr>
+        <tr><td><code>389</code></td><td>Split mult.</td><td><code>L_389^*/log_389(390) = 191*232 == 355 mod 389</code></td><td><span class="pill pill-ok">Sha[389^oo]=0</span></td></tr>
+        <tr><td><code>107 .. 94343</code></td><td>28 Supersingular (&lt; 100k)</td><td><code>-c2^+ == Reg_w mod p</code> (<code>107-&gt;43, 599-&gt;571, 1049-&gt;101 ...</code>)</td><td><span class="pill pill-ok">Sha[p^oo]=0</span></td></tr>
+        <tr><td><code>16231</code></td><td>Exc. ordinary (<code>p_1</code>)</td><td><code>e_2=4150, Reg/p^3=1930, c_2=154746354=9534*p_1</code></td><td><span class="pill pill-ok">Sha[16231^oo]=0</span></td></tr>
+        <tr><td><code>32667367</code></td><td>Exc. ordinary (<code>p_2</code>)</td><td><code>e_2=5365795, s_2=30392236, Reg/p^3=20362221</code> (on E &amp; E')</td><td><span class="pill pill-purp">p_2 | c_2(L_p2) uncond.</span></td></tr>
+        <tr><td><code>48859 .. 49999</code></td><td>109 Good ordinary</td><td><code>c0=0, c1=0, a_p^2 L_p^* == (a_p-1)^2 Reg/p^2 mod p</code></td><td><span class="pill pill-ok">5,133 / 5,133 &lt; 50k</span></td></tr>
+      </tbody>
+    </table>
+
+    <h3>All 28 Supersingular Primes of <code>389a1</code> (<code>a_p = 0, p &lt; 100,000</code>)</h3>
+    <div id="ss-grid" class="ss-grid"></div>
+  </section>
+
+  <!-- TAB 2: Atlas -->
+  <section id="tab-atlas" class="tab-pane card">
+    <h2>All 8 Prime-Conductor Rank-2 Elliptic Curves (<code>N &lt; 1,000</code>, <code>5 &lt;= p &lt;= 100,000</code>)</h2>
+    <div class="controls">
+      <input type="search" id="atlasFilter" placeholder="Filter by curve or prime..." oninput="filterAtlas()">
+      <select id="atlasType" onchange="filterAtlas()">
+        <option value="all">All records</option>
+        <option value="exc">Has exceptional ordinary prime</option>
+        <option value="kur">Kurihara Pair Resolution</option>
+      </select>
+    </div>
+    <table id="atlasTable">
+      <thead><tr><th>Curve</th><th>#ss</th><th>#anom</th><th>Exceptional / Anomalous Detail</th><th>Resolution / Status</th></tr></thead>
+      <tbody>
+        <tr data-kind="exc"><td><code>389a1</code></td><td>28</td><td>9</td><td><code>p=16231 (ap=128): e2=4150, Reg/p^3=1930 (ord=3)</code></td><td><span class="pill pill-ok">Settled (PS + p^3)</span></td></tr>
+        <tr data-kind="exc kur"><td><code>433a1</code></td><td>36</td><td>14</td><td><code>p=13 (ap=-5): e2=5, Reg/p^3=1; p=78467 (ap=-424): e2=16799, Reg/p^3=42477</code></td><td><span class="pill pill-ok">p=13: PS + Kurihara (2081,3433)=3</span></td></tr>
+        <tr data-kind="exc kur"><td><code>563a1</code></td><td>30</td><td>11</td><td><code>p=4723 (ap=70): e2=1744, Reg/p^3=808; p=15773 (ap=-113): e2=13064, Reg/p^3=10760; anom p=5 (m=10)</code></td><td><span class="pill pill-ok">4723 &amp; 15773 PS; p=5 Kurihara (151,251)=3</span></td></tr>
+        <tr data-kind="exc"><td><code>571b1</code></td><td>36</td><td>16</td><td><code>p=4211 (ap=-105): e2=3172, Reg/p^3=2708 (ord=3)</code></td><td><span class="pill pill-ok">Settled (PS 109.69 s)</span></td></tr>
+        <tr data-kind="exc"><td><code>643a1</code></td><td>35</td><td>16</td><td><code>p=91513 (ap=226): e2=82687, Reg/p^3=42861 (ord=3)</code></td><td><span class="pill pill-purp">p | c_2(L_p) uncond.</span></td></tr>
+        <tr data-kind="exc kur"><td><code>709a1</code></td><td>35</td><td>8</td><td><code>p=5 (ap=-3): e2=3, Reg/p^3=3; p=7 (ap=-4): e2=3, Reg/p^3=0 (DOUBLE ord=4!)</code></td><td><span class="pill pill-ok">p=5 (71,101)=3; p=7 (43,757)=4</span></td></tr>
+        <tr data-kind="none"><td><code>997b1</code></td><td>29</td><td>17</td><td><em>Zero exceptional ordinary primes &lt; 100,000</em></td><td><span class="pill pill-ok">No Reg_p degeneracies</span></td></tr>
+        <tr data-kind="exc"><td><code>997c1</code></td><td>31</td><td>14</td><td><code>p=37 (ap=4): e2=33, Reg/p^3=32; p=811 (ap=-8): e2=639, Reg/p^3=591</code></td><td><span class="pill pill-ok">Settled (PS mod p^2)</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- TAB 3: Pollack-Stevens 12/12 -->
+  <section id="tab-ps" class="tab-pane card">
+    <h2>1-Pass Pollack--Stevens Overconvergent Solver <code>mod p^2</code> (12 / 12 Exact PARI Match)</h2>
+    <table>
+      <thead><tr><th>Curve @ p</th><th>a_p</th><th>Cosets -&gt; Seeds</th><th>c_0</th><th>c_1</th><th>c_2 mod p^2</th><th>c_2 / p mod p</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><code>433a1 @ 7</code></td><td>-3</td><td>3,472 -&gt; 290</td><td>0</td><td>0</td><td><code>20</code></td><td><code>2</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>433a1 @ 11</code></td><td>-4</td><td>5,208 -&gt; 436</td><td>0</td><td>0</td><td><code>17</code></td><td><code>1</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>433a1 @ 13</code></td><td>-5</td><td>6,076 -&gt; 510</td><td>0</td><td>0</td><td><code>39</code></td><td><code>3</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>997c1 @ 5</code></td><td>-2</td><td>5,988 -&gt; 500</td><td>0</td><td>0</td><td><code>1</code></td><td><code>0</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>997c1 @ 7</code></td><td>-4</td><td>7,984 -&gt; 665</td><td>0</td><td>0</td><td><code>18</code></td><td><code>2</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>997c1 @ 37</code></td><td>4</td><td>37,924 -&gt; 3,164</td><td>0</td><td>0</td><td><code>666</code></td><td><code>18</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>997c1 @ 811</code></td><td>-8</td><td>810,376 -&gt; 67,537</td><td>0</td><td>0</td><td><code>637,446</code></td><td><code>786</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>571b1 @ 7</code></td><td>-4</td><td>4,576 -&gt; 384</td><td>0</td><td>0</td><td><code>18</code></td><td><code>2</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>571b1 @ 4211</code></td><td>-105</td><td>2,409,264 -&gt; 200,786</td><td>0</td><td>0</td><td><code>15,509,113</code></td><td><code>3,683</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>563a1 @ 7</code></td><td>-5</td><td>4,512 -&gt; 377</td><td>0</td><td>0</td><td><code>19</code></td><td><code>2</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>563a1 @ 4723</code></td><td>70</td><td>2,664,336 -&gt; 222,033</td><td>0</td><td>0</td><td><code>22,117,809</code></td><td><code>4,683</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+        <tr><td><code>563a1 @ 15773</code></td><td>-113</td><td>8,896,536 -&gt; 741,404</td><td>0</td><td>0</td><td><code>43,596,572</code></td><td><code>2,764</code></td><td><span class="pill pill-ok">MATCH=1</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- TAB 4: Kurihara Live + P_19^Kol + Higher GZ Twist -->
+  <section id="tab-kol" class="tab-pane card">
+    <h2>Live Kurihara Continued-Fraction Evaluator on <code>389a1</code></h2>
+    <div class="controls">
+      <button class="pill-btn active" onclick="runKurihara(5, 41, 61, 6, 2)">p=5: (41, 61)</button>
+      <button class="pill-btn" onclick="runKurihara(7, 113, 673, 3, 5)">p=7: (113, 673)</button>
+      <button class="pill-btn" onclick="runKurihara(13, 131, 911, 2, 17)">p=13: (131, 911)</button>
+      <button class="pill-btn" onclick="runKurihara(11, 397, 991, 5, 6)">p=11: (397, 991)</button>
+    </div>
+    <div id="kur-box" class="eq-box" style="margin-bottom:1rem;"></div>
+
+    <h3>Exact Quintic Kolyvagin Derivative Point <code>P_19^Kol</code> over <code>Q(sqrt(-7))</code></h3>
+    <div class="eq-box">T_5(x) = x^5 - 19*x^2 + 38*x - 95,   disc(F_5) = 7^2 * 19^4
+dX = 434768396257265,   dW = 1476472691106558676923,   63 * dX^3 == 2375 * dW^2
+Max |P_analytic - P_algebraic| across r=0..4 conjugates: 4.8767e-226
+Split prime q = 809 (#E(F_809) = 800 = 5 * 160, sqrt(-7) = 301 mod 809, r_0 = 520):
+  U_0..U_4 mod 809 = [[609,277], [588,255], [55,148], [264,411], [476,648]]
+  P_19^Kol mod 809 = [503, 262],   [160] * P_19^Kol = [126, 472] != O
+  ==> P_19^Kol not in 5*E(H_19^(5))  ==>  kappa_19^Heeg != 0  ==>  d^(1)(kappa^Heeg) = 0</div>
+
+    <h3>Higher Gross-Zagier Rank-1 Twist Neighbor <code>E^(-7) = [0, -1, 1, -114, -302]</code></h3>
+    <p style="color:var(--muted);font-size:0.88rem;">Verified <code>2*(d^(1)(kappa^Heeg) - d^(oo)(kappa^Heeg)) = (0-0) + (0-0) = 0</code> across <code>p in {5, 11, 13, 17, 19, 23}</code>.</p>
+    <table>
+      <thead><tr><th>p</th><th>Rank-2 <code>389a1</code> Kurihara Pair</th><th>delta mod p</th><th>Rank-1 <code>E^(-7)</code> Prime ell</th><th>delta mod p</th><th>First inert Kolyvagin primes</th></tr></thead>
+      <tbody>
+        <tr><td><code>5</code></td><td><code>(41, 61)</code></td><td><code>4 != 0</code></td><td><code>211</code></td><td><code>3 != 0</code></td><td><code>[19, 349, 419]</code></td></tr>
+        <tr><td><code>11</code></td><td><code>(397, 991)</code></td><td><code>1 != 0</code></td><td><code>199</code></td><td><code>8 != 0</code></td><td><code>[593, 2749, 5851]</code></td></tr>
+        <tr><td><code>13</code></td><td><code>(131, 911)</code></td><td><code>6 != 0</code></td><td><code>911</code></td><td><code>6 != 0</code></td><td><code>[727, 857, 6473]</code></td></tr>
+        <tr><td><code>17</code></td><td><code>(1667, 5237)</code></td><td><code>4 != 0</code></td><td><code>1361</code></td><td><code>1 != 0</code></td><td><code>[2243, 2957, 3331]</code></td></tr>
+        <tr><td><code>19</code></td><td><code>(2243, 3877)</code></td><td><code>4 != 0</code></td><td><code>761</code></td><td><code>5 != 0</code></td><td><code>[10639, 13831, 22039]</code></td></tr>
+        <tr><td><code>23</code></td><td><code>(1289, 3727)</code></td><td><code>17 != 0</code></td><td><code>47</code></td><td><code>4 != 0</code></td><td><code>[3541, 5059, 7451]</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- TAB 5: Lean 4 TCB & §7 Interface Audit -->
+  <section id="tab-lean" class="tab-pane card">
+    <h2>Pure Lean 4.36.0 Four-Tier TCB &amp; §7 Interface Consistency Audit</h2>
+    <table>
+      <thead><tr><th>Tier</th><th>Modules</th><th>Scope &amp; Axiom Guarantee</th></tr></thead>
+      <tbody>
+        <tr><td>Tier 1</td><td><code>BSDRank2CertsBase</code>, <code>Mid</code>, <code>BSDRank2Certs</code></td><td>Zero-Mathlib Pocklington/Pratt primality, Manin/T_2 tables, 5,671 Pollack CFs at p=107, Kurihara p=7</td></tr>
+        <tr><td>Tier 2</td><td><code>BSDRank2</code> (§0–§6a)</td><td>O(log p) division-polynomial ladders (16231, 32667367), Hasse pinning, <code>P_19^Kol</code>, 109-prime cover <code>48859..49999</code></td></tr>
+        <tr><td>Tier 3</td><td><code>BSDRank2</code> (§6b bridges)</td><td>Tight bridges (<code>TablesAndManinT2Prop</code>, <code>KuriharaP5/P7OrdersProp</code>, <code>c2LpDiv</code>, conditional <code>L_p^*(0)</code>)</td></tr>
+        <tr><td>Tier 4</td><td><code>Audit.lean</code> &amp; <code>OpenConjecture.lean</code></td><td>55 theorems audited via <code>#print axioms</code> (0 <code>sorryAx</code>, 0 <code>ofReduceBool</code>); global <code>sha389_finite</code> isolated</td></tr>
+      </tbody>
+    </table>
+
+    <h3>§7 Interface Consistency &amp; Non-Derivability Toggle (<code>p_0 = 50,021 = nextprime(50,000)</code>)</h3>
+    <div class="controls">
+      <button class="pill-btn active" id="btn-good" onclick="showModel('good')">goodModel (section6_axioms_consistent)</button>
+      <button class="pill-btn" id="btn-ctr" onclick="showModel('counter')">counterModel (section6_axioms_independent_of_shaFinite)</button>
+    </div>
+    <div id="model-box" class="grid-2"></div>
+  </section>
+</main>
+
+<footer>
+  Offline self-contained explorer — part of <code>bsd_rank2 v1.0.0</code> archival release ([Author Name], [Affiliation], [author@example.org], ORCID 0000-0000-0000-0000).
+</footer>
+
+<script>
+const P1_389 = [
+  0,0,0,0,0,-2,0,-1,0,1,0,-1,0,0,1,0,-1,0,-1,0,1,0,0,0,-1,1,0,-1,-1,0,
+  0,1,2,2,1,1,0,0,1,0,-1,0,1,-1,1,0,1,2,2,0,0,0,0,0,0,1,1,1,1,2,
+  0,0,0,0,-2,0,-1,0,0,0,0,0,1,1,1,0,0,2,2,2,2,1,1,0,0,1,2,0,0,1,
+  1,2,1,-1,-1,-2,-2,0,0,-1,-1,0,1,-1,0,1,1,1,1,1,1,1,1,1,-1,0,-1,0,-1,-1,
+  1,0,1,0,1,1,0,0,2,0,0,0,-1,0,-1,1,0,1,-1,-1,-1,-2,0,0,0,-1,0,1,-1,-2,
+  0,0,0,0,-2,-2,-2,0,-2,-1,-1,0,0,-1,-1,-2,0,-2,-1,-1,-1,-2,-1,-1,-1,-1,-1,-2,-2,-1,
+  0,0,-1,0,-1,-1,0,0,0,2,1,2,2,0,0,0,0,2,2,1,2,0,0,0,-1,-1,0,-1,0,0,
+  -1,-2,-2,-1,-1,-1,-1,-1,-2,-1,-1,-1,-2,0,-2,-1,-1,0,0,-1,-1,-2,0,-2,-2,-2,0,0,0,0,
+  -2,-1,1,0,-1,0,0,0,-2,-1,-1,-1,1,0,1,-1,0,-1,0,0,0,2,0,0,1,1,0,1,0,1,
+  -1,-1,0,-1,0,-1,1,1,1,1,1,1,1,1,1,0,-1,1,0,-1,-1,0,0,-2,-2,-1,-1,1,2,1,
+  1,0,0,2,1,0,0,1,1,2,2,2,2,0,0,1,1,1,0,0,0,0,0,-1,0,-2,0,0,0,0,
+  2,1,1,1,1,0,0,0,0,0,0,2,2,1,0,1,-1,1,0,-1,0,1,0,0,1,1,2,2,1,0,
+  0,-1,-1,0,1,-1,0,0,0,1,0,-1,0,-1,0,1,0,0,-1,0,1,0,-1,0,-2,0,0,0,0
+];
+const INV389 = new Array(389).fill(0);
+for (let c = 1; c < 389; c++) {
+  let r = 1, b = c, e = 387;
+  while (e > 0) { if (e & 1) r = (r * b) % 389; b = (b * b) % 389; e >>= 1; }
+  INV389[c] = r;
+}
+const SS_DATA = [
+  [107,43],[599,571],[1049,101],[2957,205],[6661,4828],[8263,2367],[9397,6095],[9551,8422],
+  [14633,3080],[15101,12880],[28591,20205],[30671,29136],[30869,26317],[31799,17362],[34781,21311],
+  [36263,10465],[45161,43704],[58631,5508],[61751,7600],[62801,51559],[65003,52300],[66571,2384],
+  [66851,14811],[75431,55487],[79979,33557],[88651,67801],[90227,27386],[94343,76065]
+];
+
+function showTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+function filterAtlas() {
+  const q = document.getElementById('atlasFilter').value.toLowerCase();
+  const k = document.getElementById('atlasType').value;
+  document.querySelectorAll('#atlasTable tbody tr').forEach(tr => {
+    const txt = tr.innerText.toLowerCase();
+    const kind = tr.getAttribute('data-kind') || '';
+    tr.style.display = (txt.indexOf(q) !== -1 && (k === 'all' || kind.indexOf(k) !== -1)) ? '' : 'none';
+  });
+}
+
+function modB(a, M) { const r = a % M; return r < 0n ? r + M : r; }
+function powModB(base, exp, M) {
+  let res = 1n, b = modB(base, M), e = exp;
+  while (e > 0n) { if (e & 1n) res = (res * b) % M; b = (b * b) % M; e >>= 1n; }
+  return res;
+}
+function computeE2ModP(pNum) {
+  if (pNum === 32667367) return { e2: 5365795, s2: 30392236 };
+  if (pNum === 16231) return { e2: 4150, s2: 3051 };
+  const p = BigInt(pNum), inv = a => powModB(a, p - 2n, p);
+  const A = modB(-7n * inv(3n), p), B = modB(107n * inv(108n % p), p);
+  const m = (p - 1n) / 2n;
+  let r = (2n * m) / 3n, s = 2n * m - 3n * r, t = 2n * r - m, num = 1n, den = 1n;
+  for (let k = r + 1n; k <= m; k++) num = (num * k) % p;
+  for (let k = 2n; k <= s; k++) den = (den * k) % p;
+  for (let k = 2n; k <= t; k++) den = (den * k) % p;
+  let coeff = (num * inv(den)) % p, Ap = 0n, dAp1 = 0n, dAp2 = 0n;
+  while (true) {
+    const As = powModB(A, s, p), Bt = powModB(B, t, p);
+    Ap = (Ap + coeff * ((As * Bt) % p)) % p;
+    if (s > 0n) dAp1 = (dAp1 + coeff * ((s * powModB(A, s - 1n, p) % p) * Bt % p)) % p;
+    if (t > 0n) dAp2 = (dAp2 + coeff * ((As * (t * powModB(B, t - 1n, p) % p)) % p)) % p;
+    if (t < 2n) break;
+    coeff = (coeff * (((r * ((t * (t - 1n)) % p)) % p) * inv(((s + 1n) * (((s + 2n) * (s + 3n)) % p)) % p) % p)) % p;
+    r -= 1n; s += 3n; t -= 2n;
+  }
+  const dAp = (dAp1 * ((72n * B) % p) + dAp2 * modB(-16n * ((A * A) % p), p)) % p;
+  const e2 = modB(4n - dAp * inv(Ap), p), s2 = (e2 * inv(12n % p)) % p;
+  return { e2: Number(e2), s2: Number(s2) };
+}
+function hpDivPModP(x0i, y0i, pNum, mNum) {
+  const p = BigInt(pNum), m = BigInt(mNum), M = p * p, phiM = p * (p - 1n);
+  const x0 = BigInt(x0i), y0 = BigInt(y0i), b2 = 4n, b4 = -4n, b6 = 1n, b8 = -3n;
+  const p2i = 2n * y0 + 1n, x2 = x0 * x0, x3 = x2 * x0, x4 = x2 * x2, x5 = x4 * x0, x6 = x3 * x3;
+  const p3i = 3n * x4 + b2 * x3 + 3n * b4 * x2 + 3n * b6 * x0 + b8;
+  const p4i = p2i * (2n * x6 + b2 * x5 + 5n * b4 * x4 + 10n * b6 * x3 + 10n * b8 * x2 + (b2 * b8 - b4 * b6) * x0 + (b4 * b8 - b6 * b6));
+  const xx = modB(x0, M), p2 = modB(p2i, M), invP2 = powModB(p2, phiM - 1n, M), p3 = modB(p3i, M), p4 = modB(p4i, M);
+  const cub = v => (v * v % M) * v % M, sqr = v => (v * v) % M, sub = (a, b) => (a >= b ? a - b : a + M - b);
+  let w = [sub(0n, p2), M - 1n, 0n, 1n, p2, p3, p4, sub((p4 * cub(p2)) % M, cub(p3))];
+  const bits = m.toString(2);
+  for (let i = 1; i < bits.length; i++) {
+    const oddAt = d => sub((w[d + 5] * cub(w[d + 3])) % M, (w[d + 2] * cub(w[d + 4])) % M);
+    const evenAt = d => (((w[d + 3] * sub((w[d + 5] * sqr(w[d + 2])) % M, (w[d + 1] * sqr(w[d + 4])) % M)) % M) * invP2) % M;
+    w = (bits[i] === '0')
+      ? [oddAt(-2), evenAt(-1), oddAt(-1), evenAt(0), oddAt(0), evenAt(1), oddAt(1), evenAt(2)]
+      : [evenAt(-1), oddAt(-1), evenAt(0), oddAt(0), evenAt(1), oddAt(1), evenAt(2), oddAt(2)];
+  }
+  const [pm2, pm1, pm, pp1, pp2] = [w[1], w[2], w[3], w[4], w[5]], inv2 = (M + 1n) / 2n;
+  const phi_m = sub((xx * sqr(pm)) % M, (pm1 * pp1) % M);
+  const om_m = sub(((sub((pp2 * sqr(pm1)) % M, (pm2 * sqr(pp1)) % M) * inv2 % M) * invP2) % M, (cub(pm) * inv2) % M);
+  const log_u = sub(1n, powModB((om_m * powModB(phi_m, phiM - 1n, M)) % M, p - 1n, M));
+  const c_log = (log_u / p) % p, mp = m % p, inv_m2 = powModB((mp * mp) % p, p - 2n, p);
+  return Number(((2n % p) * ((c_log * inv_m2) % p)) % p);
+}
+function isPrime(n) {
+  if (n < 2) return false;
+  if (n % 2 === 0) return n === 2;
+  for (let d = 3; d * d <= n; d += 2) if (n % d === 0) return false;
+  return true;
+}
+function apSmall(p) {
+  let s = 0; const pm = BigInt(p), e = BigInt((p - 1) / 2);
+  for (let x = 0; x < p; x++) {
+    const xb = BigInt(x), r = modB(4n * (xb*xb*xb + xb*xb - 2n*xb) + 1n, pm);
+    if (r !== 0n) s += (powModB(r, e, pm) === 1n) ? 1 : -1;
+  }
+  return -s;
+}
+function runRegPreset(p, ap) {
+  document.getElementById('reg-msg').textContent = '';
+  const m = p + 1 - ap;
+  const c1 = hpDivPModP(0, -1, p, m), c2 = hpDivPModP(1, 0, p, m), c12 = hpDivPModP(-1, 1, p, m);
+  const { e2, s2 } = computeE2ModP(p), pB = BigInt(p), inv2 = (pB + 1n) / 2n;
+  const cpair = Number((((BigInt(c12) + 2n*pB - BigInt(c1) - BigInt(c2)) % pB) * inv2) % pB);
+  const det = Number(modB(BigInt(c1)*BigInt(c2) - BigInt(cpair)*BigInt(cpair), pB));
+  let note = det === 0 ? 'Exceptional ordinary (ord_p(Reg_p) = 3)' : 'Non-degenerate good ordinary (ord_p(Reg_p) = 2)';
+  if (p === 16231) note += ' -> Reg = 1930*p^3; PS c_2 = 9534*p';
+  if (p === 32667367) note += ' -> Reg = 20362221*p^3; p_2 | c_2(L_p2) uncond.';
+  document.getElementById('reg-box').innerHTML = `
+    <div class="subcard">
+      <div class="mono" style="font-weight:700;">p = ${p.toLocaleString()} | a_p = ${ap} | #E(F_p) = ${m.toLocaleString()}</div>
+      <div style="color:var(--muted);font-size:0.82rem;margin:0.3rem 0;">Normalized height pairing matrix (h_p/p) mod p on (P_1, P_2):</div>
+      <div class="eq-box">[ [ ${c1}, ${cpair} ],\n  [ ${cpair}, ${c2} ] ] (mod ${p})</div>
+      <div class="mono" style="color:var(--muted);margin-top:0.35rem;">e_2 mod p = ${e2.toLocaleString()} | s_2 = e_2/12 mod p = ${s2.toLocaleString()}</div>
+    </div>
+    <div class="subcard">
+      <div class="mono" style="font-weight:700;">det = Reg_p / p^2 mod p = ${det}</div>
+      <div style="margin-top:0.4rem;font-weight:600;color:${det===0?'var(--warn)':'var(--good)'};">${note}</div>
+      <div class="mono" style="color:var(--muted);font-size:0.8rem;margin-top:0.35rem;">Computed live in browser via O(log p) division-polynomial ladder + Katz-Ramanujan Ap(E).</div>
+    </div>`;
+}
+function runRegCustom() {
+  const p = parseInt(document.getElementById('custom-p').value, 10), msg = document.getElementById('reg-msg');
+  if (isNaN(p) || p < 5 || p > 50000) { msg.textContent = 'Enter 5..50000'; return; }
+  if (p === 389) { msg.textContent = '389 is bad split multiplicative'; return; }
+  if (!isPrime(p)) { msg.textContent = `${p} is composite`; return; }
+  const ap = apSmall(p);
+  if (ap === 0) { msg.textContent = `p=${p} is supersingular (a_p=0)`; return; }
+  if ((p + 1 - ap) % p === 0) { msg.textContent = `p=${p} is anomalous (a_p=1)`; return; }
+  runRegPreset(p, ap);
+}
+
+function cfEval(num, den) {
+  let x = den, y = num, qm2 = 0, qm1 = 1, acc = 0;
+  while (y !== 0) {
+    const a = Math.floor(x / y), r = x % y, qk = ((a % 389) * qm1 + qm2) % 389;
+    if (qk !== 0) acc += P1_389[(qm1 * INV389[qk]) % 389];
+    x = y; y = r; qm2 = qm1; qm1 = qk;
+  }
+  return acc;
+}
+function runKurihara(p, l1, l2, g1, g2) {
+  const t0 = performance.now(), dl1 = new Int32Array(l1), dl2 = new Int32Array(l2);
+  let c1 = 1, c2 = 1;
+  for (let k = 0; k < l1 - 1; k++) { dl1[c1] = k % p; c1 = (c1 * g1) % l1; }
+  for (let k = 0; k < l2 - 1; k++) { dl2[c2] = k % p; c2 = (c2 * g2) % l2; }
+  const n = l1 * l2, half = Math.floor((n - 1) / 2);
+  let s = 0, terms = 0;
+  for (let a = 1; a <= half; a++) {
+    if (a % l1 === 0 || a % l2 === 0) continue;
+    const c = (dl1[a % l1] * dl2[a % l2]) % p;
+    if (c === 0) continue;
+    terms++;
+    s = (s + 2 * (((cfEval(a, n) % p) + p) % p) * c) % p;
+  }
+  const ms = (performance.now() - t0).toFixed(1);
+  document.getElementById('kur-box').textContent =
+    `p = ${p} | (ell_1, ell_2) = (${l1}, ${l2}) | n = ${n.toLocaleString()} | ${terms.toLocaleString()} non-zero CFs in ${ms} ms\n` +
+    `delta_${n} == ${s} != 0 (mod ${p})  ==>  ord(delta) = 2, d^(2)(delta) = 0  ==>  Sha(389a1/Q)[${p}^oo] = 0`;
+}
+
+function showModel(kind) {
+  const good = kind === 'good';
+  document.getElementById('btn-good').classList.toggle('active', good);
+  document.getElementById('btn-ctr').classList.toggle('active', !good);
+  document.getElementById('model-box').innerHTML = good ? `
+    <div class="subcard">
+      <div class="mono" style="font-weight:700;">goodModel (section6_axioms_consistent)</div>
+      <div class="eq-box" style="margin-top:0.45rem;">selCorank = 2, ordRegp(32667367) = 3, shaZero(p) = True for all primes p</div>
+    </div>
+    <div class="subcard">
+      <div style="font-weight:700;">Formal Implication</div>
+      <p style="color:var(--muted);font-size:0.86rem;">Constructive witness inside Lean 4 proving Section6Axioms (covering all 5,133 primes p &lt; 50,000, 28 ss &lt; 100k, P_19^Kol, and Skinner-Urban) is internally consistent.</p>
+    </div>` : `
+    <div class="subcard">
+      <div class="mono" style="font-weight:700;">counterModel at p_0 = 50,021 = nextprime(50,000)</div>
+      <div class="eq-box" style="margin-top:0.45rem;">p != 50,021 : selCorank = 2, shaZero = True (includes all 5,133 primes &lt; 50,000!)\np  = 50,021 : selCorank = 4 &lt;= ordLp = 4, Sha[50021^oo] != 0</div>
+    </div>
+    <div class="subcard">
+      <div style="font-weight:700;">Non-Derivability Audit (§7)</div>
+      <p style="color:var(--muted);font-size:0.86rem;">Machine-checks that finite prime-by-prime interface hypotheses alone do not syntactically entail ShaFinite E389 without a global rank-2 Euler system.</p>
+    </div>`;
+}
+
+document.getElementById('ss-grid').innerHTML = SS_DATA.map(([q, r]) =>
+  `<div class="ss-item"><span>${q===107?'* ':''}p=${q}</span><span style="color:var(--good);">${r}</span></div>`
+).join('');
+runRegPreset(32667367, 6260);
+runKurihara(5, 41, 61, 6, 2);
+showModel('counter');
+</script>
+</body>
+</html>

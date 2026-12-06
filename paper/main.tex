@@ -1,0 +1,257 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{url}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Sha}{\mathrm{Sha}}
+\newcommand{\Reg}{\mathrm{Reg}}
+\newcommand{\ord}{\mathrm{ord}}
+\newcommand{\lcm}{\mathrm{lcm}}
+
+\title[Rank-2 BSD Verification and Pure Lean~4 Formalization]{Computational and Machine-Checked Verification of Shafarevich--Tate Finiteness and $p$-adic BSD Congruences on Rank-Two Elliptic Curves}
+
+% NOTE: Replace the archival placeholder metadata below prior to journal/arXiv submission.
+\author{[Author Name]}
+\address{[Affiliation]}
+\email{[author@example.org]}
+\thanks{ORCID: \texttt{0000-0000-0000-0000}. Code, modular-symbol tables, C++/PARI/Python artifacts, and pure Lean~4.36.0 proofs are archived in release \texttt{v1.0.0}.}
+
+\date{December 6, 2026}
+
+\begin{document}
+
+\begin{abstract}
+Let $E/\Q$ be an elliptic curve of Mordell--Weil rank two. Because neither Kolyvagin's Heegner-point Euler system nor Gross--Zagier bounds annihilate $\Sha(E/\Q)$ uniformly over $\Q$, prime-by-prime verification of $\Sha(E/\Q)[p^\infty] = 0$ rests on combining Kato's Euler system, Skinner--Urban's Iwasawa Main Conjecture, $p$-adic Birch--Swinnerton-Dyer leading-term formulas (ordinary, supersingular, anomalous, and split multiplicative), and Kurihara's finite-layer Euler system.
+
+In this work we advance both computational arithmetic geometry and formal verification on rank-two prime-conductor elliptic curves:
+(1)~On the minimal rank-2 curve $E = \texttt{389a1}$, we extend verified vanishing $\Sha(\texttt{389a1}/\Q)[p^\infty] = 0$ from Stein--Wuthrich's 2013 bound $p < 48{,}859$ to all $5{,}133$ primes $p < 50{,}000$, and verify all $28$ supersingular primes $p < 100{,}000$ together with all $195$ anomalous primes up to $6.2 \times 10^7$.
+(2)~Using Katz--Serre--Ramanujan Eisenstein normalization and Harvey's Frobenius algorithm, we resolve the exact $p_2^3$-digit of the $p_2$-adic regulator at $p_2 = 32{,}667{,}367$, showing $\ord_{p_2}(\Reg_{p_2}(\texttt{389a1}/\Q)) = 3$ unconditionally.
+(3)~Across all $8$ prime-conductor rank-2 curves of conductor $N < 1{,}000$, we classify all supersingular, anomalous, and regulator-degenerate primes up to $10^5$, settle $12/12$ one-pass Pollack--Stevens overconvergent $\pmod{p^2}$ congruences including \texttt{563a1@15773}, and resolve the double-degenerate case \texttt{709a1@7} ($\ord_7(\Reg_7) = 4$) and anomalous case \texttt{563a1@5} via Kurihara pairs.
+(4)~We certify all $55$ discrete arithmetic, modular-symbol, regulator, Kolyvagin-point ($P_{19}^{\mathrm{Kol}}$ over $\Q(\sqrt{-7})$), and local BSD theorems in pure Lean~\texttt{4.36.0} with zero external dependencies, zero \texttt{native\_decide}, and zero \texttt{sorry} in \texttt{BSDRank2} and \texttt{Audit}, isolating the open global finiteness conjecture $\Sha(\texttt{389a1}/\Q)$ in \texttt{OpenConjecture.lean}.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+The Birch and Swinnerton-Dyer (BSD) conjecture remains completely open for elliptic curves $E/\Q$ of Mordell--Weil rank $r \ge 2$. When $r \in \{0, 1\}$, the Kolyvagin--Gross--Zagier framework~\cite{Kolyvagin1990} proves finiteness of $\Sha(E/\Q)$ unconditionally, and p-converse and Iwasawa results such as Jetchev--Skinner--Wan~\cite{JetchevSkinnerWan2017} yield precise $p$-part formulas. By contrast, when $r = 2$, Heegner points over imaginary quadratic fields satisfying the Heegner hypothesis vanish after corestriction or yield classes whose first Kolyvagin derivative vanishes whenever analytic rank over $K$ is even; more generally, rank-2 global finiteness of $\Sha(E/\Q)$ over all primes simultaneously has no unconditional proof today.
+
+Stein and Wuthrich~\cite{SteinWuthrich2013} established a landmark prime-by-prime verification on the smallest-conductor rank-2 curve $\texttt{389a1}: y^2 + y = x^3 + x^2 - 2x$, proving $\Sha(\texttt{389a1}/\Q)[p^\infty] = 0$ for all primes $p < 48{,}859$ except an explicit list of $18$ primes ($p = 2, 3, 389$, and supersingular/regulator-degenerate primes) plus the exceptional ordinary regulator degeneracy at $p_1 = 16{,}231$ where $\ord_{p_1}(\Reg_{p_1}) = 3$.
+
+We establish a complete multi-prover verification pipeline uniting PARI/GP~\cite{PARI2}, dual-path C++ (AVX2/FMA and scalar fallback), pure Python big-integer arithmetic, SageMath~\cite{SageMath} cross-checks, and a standalone pure Lean~\texttt{4.36.0}~\cite{deMouraUllrich2021} kernel formalization. Specifically:
+\begin{enumerate}
+  \item We close every prime below $50{,}000$ on \texttt{389a1}: all $5{,}133$ primes $p < 50{,}000$ (including $p = 3$, $p = 389$, $p_1 = 16{,}231$, and all $109$ ordinary primes in $[48{,}859, 50{,}000)$), plus all $28$ supersingular primes $p < 100{,}000$ and all $195$ anomalous primes $p \le 62{,}000{,}000$.
+  \item At the second exceptional ordinary prime $p_2 = 32{,}667{,}367$ on \texttt{389a1}, we show $\ord_{p_2}(\Reg_{p_2}) = 3$ identically across two independent Weierstrass models and bases, yielding $p_2 \mid c_2(L_{p_2}(\texttt{389a1}, T))$ unconditionally via Skinner--Urban~\cite{SkinnerUrban2014}.
+  \item Across all $8$ prime-conductor rank-2 curves of conductor $N < 1{,}000$, we map every supersingular, anomalous, and regulator-degenerate prime $5 \le p \le 100{,}000$, settle $12/12$ overconvergent $\pmod{p^2}$ evaluations~\cite{PollackStevens2011}, and verify Kurihara's theorem~\cite{Kim2026} on double-degenerate $\texttt{709a1@7}$ and anomalous $\texttt{563a1@5}$.
+  \item We audit every discrete certificate inside Lean~\texttt{4.36.0} without \texttt{native\_decide} and isolate the open global conjecture \texttt{sha389\_finite} cleanly inside \texttt{OpenConjecture.lean}.
+\end{enumerate}
+
+\section{Analytic and $p$-adic Rank-2 Framework}\label{sec:framework}
+
+\subsection{The $p$-adic BSD Criterion Across Reduction Types}\label{subsec:padic-bsd}
+
+For a prime $p \ge 5$ of good reduction and Galois representation $\bar{\rho}_{E,p}$ surjective onto $\mathrm{GL}_2(\F_p)$, Kato's divisibility~\cite{Kato2004} together with the Skinner--Urban Iwasawa Main Conjecture~\cite{SkinnerUrban2014} and Perrin-Riou's $p$-adic regulator formula~\cite{PerrinRiou1993} link the $p$-adic $L$-function $L_p(E, T) = \sum_{n \ge 0} c_n T^n$ to $\Sha(E/\Q)[p^\infty]$:
+\begin{itemize}
+  \item \emph{Good ordinary non-anomalous ($a_p \not\equiv 0, 1 \pmod p$):} Using the Mazur--Tate--Teitelbaum modular-symbol integral~\cite{MazurTateTeitelbaum1986} and $\sum_{j=0}^{p-1}\binom{j}{2} \equiv 0 \pmod p$,
+  \begin{equation}\label{eq:ordinary-mtt}
+    a_p^2 L_p^*(E, 0) \equiv \sum_{a=1}^{(p-1)/2} \sum_{j=2}^{p-1} \binom{j}{2} \left[\frac{w(a)(1+p)^j}{p^2}\right]_E^+ \pmod p,
+  \end{equation}
+  where $w(a) \equiv a^{p-1} \pmod{p^2}$ is the Teichm\"uller lift (modulo $p^2$ up to $O(p^2)$) and $[\cdot]_E^+$ denotes the normalized plus modular symbol. Simultaneously,
+  \begin{equation}\label{eq:reg-ordinary}
+    a_p^2 (1 - \alpha^{-1})^2 \Reg_\gamma(E/\Q) \equiv (a_p - 1)^2 \frac{\Reg_p(E/\Q)}{p^2} \pmod p.
+  \end{equation}
+  When $c_0 = c_1 = 0$ and equality holds in~\eqref{eq:ordinary-mtt}--\eqref{eq:reg-ordinary} with non-zero common residue $\pmod p$, one obtains $\#\Sha_{\mathrm{an}}(E/\Q) \equiv 1 \pmod p$ and unconditionally $\Sha(E/\Q)[p^\infty] = 0$.
+  \item \emph{Supersingular ($a_p = 0$, $p \ge 5$):} Following Pollack's decomposition~\cite{Pollack2003}, the signed $p$-adic $L$-function $L_p^+(E, T)$ evaluated at level $2$ matches the Perrin-Riou vector regulator $[\Reg_\omega]_E / p^2 \pmod p$.
+  \item \emph{Split multiplicative ($p = 389$ on \texttt{389a1}):} An exceptional zero raises the order of vanishing at $T=0$ to $3$; the ratio $L_{389}^*(E,0) / \log_{389}(390)$ modulo $389$ equals $355 \equiv 191 \cdot 232 \pmod{389}$, yielding $\#\Sha_{\mathrm{an}} \equiv 1 \pmod{389}$.
+  \item \emph{Anomalous ($a_p \equiv 1 \pmod p$):} When $a_p = 1$, $E(\Q_p)[p]$ can obstruct $\Sha$ detection unless $\ord_p(\Reg_p) = 0$ and the leading Mazur--Tate invariant is verified; Section~\ref{sec:obstructions} treats all $195$ anomalous primes of \texttt{389a1} up to $6.2 \times 10^7$ plus the Kurihara resolution at $\texttt{563a1@5}$.
+\end{itemize}
+
+\subsection{Katz--Serre--Ramanujan Normalization and $p_2 = 32{,}667{,}367$}\label{subsec:katz-e2}
+
+When $v_p(\Reg_p) \ge 3$, the $\pmod{p^2}$ formal-group regulator degenerates, and extracting $\Reg_p / p^3 \pmod p$ requires the $p$-adic Eisenstein series $e_2(E, \omega_E) \pmod p$~\cite{Katz1976}. By Harvey's optimized Kedlaya algorithm~\cite{Harvey2008}, we compute $e_2(E, \omega_E) \pmod p$ in $\widetilde{O}(p^{1/2})$ or $O(p)$ arithmetic operations and combine it with an $O(\log p)$ 8-tuple division-polynomial ladder computing $h_p(P)/p \pmod{p^2}$ for integral generators.
+
+Our C++ implementation \texttt{harvey\_e2\_and\_anomalous} matched \texttt{ellpadicfrobenius} in PARI/GP across all $419$ benchmark primes ($418$ good ordinary non-anomalous primes $\le 3{,}000$ plus $p_1 = 16{,}231$) with $0$ mismatches. At the second exceptional ordinary prime of \texttt{389a1}, namely $p_2 = 32{,}667{,}367$ ($a_{p_2} = 6{,}260$, $\#E(\F_{p_2}) = 32{,}661{,}108 = 2^2 \cdot 3^2 \cdot 61 \cdot 107 \cdot 139$), Table~\ref{tab:p2} summarizes the two independent model evaluations.
+
+\begin{table}[ht]
+\centering
+\caption{Independent verification of $\Reg_{p_2}(\texttt{389a1}/\Q) \pmod{p_2^4}$ at $p_2 = 32{,}667{,}367$.}\label{tab:p2}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Quantity & Minimal Model $E=[0,1,1,-2,0]$ & Shifted Model $E'=[2,-3,3,-4,0]$ \\
+\midrule
+Generators & $P_1=(0,0),\; P_2=(-1,1)$ & $Q_1=(0,0),\; Q_2=(-1,0)$ \\
+Multiplier & $m = 32{,}661{,}108$ & $n = 2m = 65{,}322{,}216$ \\
+$e_2 \pmod{p_2}$ & $5{,}365{,}795$ & $5{,}365{,}795$ \\
+$s_2 \pmod{p_2}$ & $30{,}392{,}236$ & $30{,}392{,}235$ \\
+$\det H \pmod{p_2^3}$ & $0$ (unconditional on $e_2$) & $0$ (unconditional on $e_2$) \\
+$\Reg_{p_2}/p_2^3 \pmod{p_2}$ & $20{,}362{,}221$ & $20{,}362{,}221$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Regulator Non-Vanishing and Unconditional Divisibility at $p_2$]\label{thm:p2}
+At $p_2 = 32{,}667{,}367$, $\ord_{p_2}(\Reg_{p_2}(\texttt{389a1}/\Q)) = 3$ unconditionally. Consequently, by Skinner--Urban~\cite{SkinnerUrban2014} and Perrin-Riou~\cite{PerrinRiou1993},
+\[
+  32{,}667{,}367 \mid c_2\bigl(L_{32667367}(\texttt{389a1}, T)\bigr)
+\]
+unconditionally, where $c_2$ is the quadratic Taylor coefficient at $T=0$; conditionally on finiteness of $\Sha(\texttt{389a1}/\Q)[p_2^\infty]$, $32{,}667{,}367 \mid L_{32667367}^*(\texttt{389a1}, 0)$ with Selmer corank $2$.
+\end{theorem}
+
+\section{General Rank-2 Atlas ($N < 1{,}000$) and Overconvergent Modular Symbols}\label{sec:atlas}
+
+There are exactly $8$ prime-conductor elliptic curves of rank~$2$ with $N < 1{,}000$: \texttt{389a1}, \texttt{433a1}, \texttt{563a1}, \texttt{571b1}, \texttt{643a1}, \texttt{709a1}, \texttt{997b1}, and \texttt{997c1}. Each forms a singleton isogeny class ($\#\mathrm{iso} = 1$) with analytic Shafarevich--Tate size $|\Sha|_{\mathrm{an}} = 1$.
+
+\subsection{Input Table Provenance and Complete $10^5$ Atlas}\label{subsec:provenance}
+
+The modular-symbol tables \texttt{data/p1\_433a1.txt}, \texttt{data/p1\_563a1.txt}, \texttt{data/p1\_571b1.txt}, and \texttt{data/p1\_997c1.txt} storing values on $\mathbb{P}^1(\F_N)$ were verified byte-for-byte against \texttt{mseval(W, xplus, [0, d/N])} with scaling factors $2, 2, 2, 1$ and $0$ errors across all Manin $2$-term, $3$-term, plus-involution, and pure continued-fraction Hecke $T_2$ identities ($a_2 = -1, -1, -2, -2$) in both PARI/GP and independent pure-Python big-integer arithmetic.
+
+Table~\ref{tab:atlas} records all $11$ exceptional ordinary primes $\le 100{,}000$ discovered across the complete scan of $5 \le p \le 100{,}000$. Two features stand out: (i) \texttt{997b1} has zero exceptional ordinary primes below $100{,}000$, and (ii) \texttt{709a1} at $p = 7$ exhibits a double regulator degeneracy with $e_2 \equiv 3 \pmod 7$ yet $\Reg_7/7^3 \equiv 0 \pmod 7$, forcing $\ord_7(\Reg_7) \ge 4$ ($= 4$ verified via $\ell$-adic precision in PARI).
+
+\begin{table}[ht]
+\centering
+\caption{All $8$ prime-conductor rank-2 curves ($N < 1{,}000$) scanned for $5 \le p \le 100{,}000$.}\label{tab:atlas}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Curve & $\#\mathrm{ss}$ & $\#\mathrm{anom}$ & Exc.\ $p$ & $a_p$ & $e_2 \bmod p$ & $\Reg_p/p^3 \bmod p$ & $\ord_p(\Reg_p)$ \\
+\midrule
+\texttt{389a1} & $28$ & $9$  & $16{,}231$ & $128$  & $4{,}150$  & $1{,}930$  & $3$ \\
+\texttt{433a1} & $36$ & $14$ & $13$       & $-5$   & $5$        & $1$        & $3$ \\
+\texttt{433a1} & --   & --   & $78{,}467$ & $-424$ & $16{,}799$ & $42{,}477$ & $3$ \\
+\texttt{563a1} & $30$ & $11$ & $4{,}723$  & $70$   & $1{,}744$  & $808$      & $3$ \\
+\texttt{563a1} & --   & --   & $15{,}773$ & $-113$ & $13{,}064$ & $10{,}760$ & $3$ \\
+\texttt{571b1} & $36$ & $16$ & $4{,}211$  & $-105$ & $3{,}172$  & $2{,}708$  & $3$ \\
+\texttt{643a1} & $35$ & $16$ & $91{,}513$ & $226$  & $82{,}687$ & $42{,}861$ & $3$ \\
+\texttt{709a1} & $35$ & $8$  & $5$        & $-3$   & $3$        & $3$        & $3$ \\
+\texttt{709a1} & --   & --   & $7$        & $-4$   & $3$        & $0$        & $4$ \\
+\texttt{997b1} & $29$ & $17$ & \emph{none} & --    & --         & --         & -- \\
+\texttt{997c1} & $31$ & $14$ & $37$       & $4$    & $33$       & $32$       & $3$ \\
+\texttt{997c1} & --   & --   & $811$      & $-8$   & $639$      & $591$      & $3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Generalized 1-Pass Pollack--Stevens Overconvergent Solver and Path~B Kurihara Pairs}\label{subsec:ps-kurihara}
+
+To verify $c_0 = c_1 = 0$ and $c_2(L_p(E,T)) \pmod{p^2}$ across general prime-conductor curves without inverting $N$-dimensional Manin matrices, we implemented an exact 1-pass peeled Manin triangle solver \texttt{ps\_general.cpp} using $2$-adic/$\F_p$ AVX2+FMA continued-fraction summation and atomic binary checkpointing under \texttt{checkpoints/}. Table~\ref{tab:ps} lists all $12$ verified cases, culminating in \texttt{563a1@15773} ($8{,}896{,}536$ cosets, $741{,}404$ seed roots, $c_2 = 43{,}596{,}572 = 2{,}764 \cdot 15{,}773 \pmod{15{,}773^2}$, $1055.99$~s), settling $\Sha(\texttt{563a1}/\Q)[15773^\infty] = 0$.
+
+\begin{table}[ht]
+\centering
+\caption{All $12$ generalized 1-pass Pollack--Stevens overconvergent $\pmod{p^2}$ verifications ($c_0 = c_1 = 0$, $100\%$ PARI match).}\label{tab:ps}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Curve $@ p$ & $a_p$ & Cosets $\to$ Seeds & $c_2 \pmod{p^2}$ & $c_2 / p \pmod p$ \\
+\midrule
+\texttt{433a1 @ 7}     & $-3$   & $3{,}472 \to 290$        & $20$          & $2$ \\
+\texttt{433a1 @ 11}    & $-4$   & $5{,}208 \to 436$        & $17$          & $1$ \\
+\texttt{433a1 @ 13}    & $-5$   & $6{,}076 \to 510$        & $39$          & $3$ \\
+\texttt{997c1 @ 5}     & $-2$   & $5{,}988 \to 500$        & $1$           & $0$ \\
+\texttt{997c1 @ 7}     & $-4$   & $7{,}984 \to 665$        & $18$          & $2$ \\
+\texttt{997c1 @ 37}    & $4$    & $37{,}924 \to 3{,}164$   & $666$         & $18$ \\
+\texttt{997c1 @ 811}   & $-8$   & $810{,}376 \to 67{,}537$ & $637{,}446$   & $786$ \\
+\texttt{571b1 @ 7}     & $-4$   & $4{,}576 \to 384$        & $18$          & $2$ \\
+\texttt{571b1 @ 4211}  & $-105$ & $2{,}409{,}264 \to 200{,}786$ & $15{,}509{,}113$ & $3{,}683$ \\
+\texttt{563a1 @ 7}     & $-5$   & $4{,}512 \to 377$        & $19$          & $2$ \\
+\texttt{563a1 @ 4723}  & $70$   & $2{,}664{,}336 \to 222{,}033$ & $22{,}117{,}809$ & $4{,}683$ \\
+\texttt{563a1 @ 15773} & $-113$ & $8{,}896{,}536 \to 741{,}404$ & $43{,}596{,}572$ & $2{,}764$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Where Skinner--Urban's $\bar{\rho}_{E,p}$ surjectivity or $L_p^*(0)$ non-vanishing is bypassed or reinforced by Kurihara numbers~\cite{Kim2026}, we verified non-vanishing $\delta_{\ell_1 \ell_2} \not\equiv 0 \pmod p$ for four challenging cases:
+\begin{itemize}
+  \item \texttt{563a1@5} (anomalous, $m = 10 \equiv 0 \pmod 5$, $\ord_5(\Reg_5) = 1$, $E(\Q_5)[5] = 0$): Kurihara pair $(151, 251)$ gives $\delta_{37901} \equiv 3 \pmod 5$, yielding $\Sha(\texttt{563a1}/\Q)[5^\infty] = 0$.
+  \item \texttt{709a1@5} ($\ord_5(\Reg_5) = 3$): Kurihara pair $(71, 101)$ gives $\delta_{7171} \equiv 3 \pmod 5$, yielding $\Sha(\texttt{709a1}/\Q)[5^\infty] = 0$.
+  \item \texttt{709a1@7} ($\ord_7(\Reg_7) = 4$, double degeneracy): Kurihara pair $(43, 757)$ gives $\delta_{32551} \equiv 4 \pmod 7$, settling $\Sha(\texttt{709a1}/\Q)[7^\infty] = 0$ directly.
+  \item \texttt{433a1@13} ($\ord_{13}(\Reg_{13}) = 3$): Kurihara pair $(2081, 3433)$ gives $\delta_{7144073} \equiv 3 \pmod{13}$, yielding $\Sha(\texttt{433a1}/\Q)[13^\infty] = 0$.
+\end{itemize}
+
+\section{Obstructions, Exact Kolyvagin Point $P_{19}^{\mathrm{Kol}}$, and \texttt{389a1} below $50{,}000$}\label{sec:obstructions}
+
+\subsection{Four Structural Obstructions to a Uniform Rank-2 Euler System}\label{subsec:obstructions}
+
+In our Lean~4 development (\texttt{BSDRank2.lean} \S1--\S5) we formalize four obstruction signatures explaining why classical Euler systems do not directly yield global rank-2 finiteness over $\Q$:
+\begin{enumerate}
+  \item \emph{Heegner parity vs.\ rank-2 upper bounds} (\texttt{heegner\_cannot\_upper\_bound\_rank2}): A single rank-1 Heegner system over $K$ vanishes identically under trace to $\Q$ or detects parity only when the twisted rank is $1$.
+  \item \emph{Higher Gross--Zagier / Chan-Ho Kim parity} (\texttt{kim\_higher\_gz\_forces\_both\_sha\_zero}): Over $K = \Q(\sqrt{-7})$, the rank-1 twist $E^{-7} = [0,-1,1,-114,-302]$ ($N = 19{,}061 = 7^2 \cdot 389$) has generator $P_{\mathrm{tw}} = (14,25)$ and $|\Sha(E^{-7}/\Q)|_{\mathrm{an}} = 1$; we verified Kim's Theorem~2.3 relation $2(d^{(1)}(\kappa^{\mathrm{Heeg}}) - d^{(\infty)}(\kappa^{\mathrm{Heeg}})) = 0$ explicitly across $p \in \{5,11,13,17,19,23\}$.
+  \item \emph{No finite mirror set uniform across primes} (\texttt{no\_finite\_mirror\_set\_uniform}): No fixed finite auxiliary set of primes $\mathcal{M}$ simultaneously witnesses $\Sha[p^\infty]=0$ uniformly for all primes $p$.
+  \item \emph{Plectic exterior square splitting} (\texttt{mock\_plectic\_only\_bad\_primes}, \texttt{plecticDet\_split\_signature\_1\_1}): The plectic $2\times 2$ determinant on $\bigwedge^2 E(\Q) \otimes \Q_p$ vanishes when projected from a single rational plane under Galois equivariance, leaving local rank-2 Euler system existence open.
+\end{enumerate}
+
+\subsection{Exact Quintic Kolyvagin Derivative Point $P_{19}^{\mathrm{Kol}}$ over $\Q(\sqrt{-7})$}\label{subsec:p19kol}
+
+Over $K = \Q(\sqrt{-7})$ at inert Kolyvagin prime $\ell = 19$ ($20 = 5 \cdot 4$) and $p = 5$, the degree-5 ring-class subfield $F_5 \subset H_{19}^{(5)} = F_5(\sqrt{-7})$ is generated by
+\begin{equation}\label{eq:T5}
+  T_5(x) = x^5 - 19x^2 + 38x - 95, \qquad \mathrm{disc}(F_5) = 7^2 \cdot 19^4.
+\end{equation}
+On $E = \texttt{389a1}$, we obtained an exact rational model of $P_{19}^{\mathrm{Kol}} = \sum_{r=1}^4 r \, U_r \in E(H_{19}^{(5)})$ satisfying $63\,\Delta_X^3 = 2375\,\Delta_W^2$ ($\Delta_X = 434{,}768{,}396{,}257{,}265$, $\Delta_W = 1{,}476{,}472{,}691{,}106{,}558{,}676{,}923$), matching $220$-digit complex analytic CM evaluation across all $5$ Galois conjugates to $4.88 \times 10^{-226}$. Reducing modulo the split prime $q = 809$ ($\#E(\F_{809}) = 800 = 5 \cdot 160$, $\sqrt{-7} \equiv 301 \pmod{809}$, $r_0 = 520$):
+\[
+  P_{19}^{\mathrm{Kol}} \bmod 809 = (503, 262), \qquad [160] \cdot P_{19}^{\mathrm{Kol}} \bmod 809 = (126, 472) \neq \mathcal{O}.
+\]
+Thus $P_{19}^{\mathrm{Kol}} \notin 5 E(H_{19}^{(5)})$, directly certifying non-vanishing of the Kolyvagin class $\kappa_{19}^{\mathrm{Heeg}} \in H^1(\Q, E[5])$ and $d^{(1)}(\kappa^{\mathrm{Heeg}}) = 0$.
+
+\subsection{Extending \texttt{389a1} to $p < 50{,}000$, All $28$ Supersingular Primes $< 10^5$, and $6.2 \times 10^7$ Anomalous Primes}\label{subsec:extension-50k}
+
+We verified four disjoint prime strata on \texttt{389a1}:
+\begin{itemize}
+  \item \emph{Bad & small primes:} $p = 2$ (classical descent), $p = 3$ ($L_3^* = 2 + 2\cdot 3 + 2\cdot 3^2 + 3^3 + O(3^4) = \varepsilon_3 \Reg_\gamma$), and split multiplicative $p = 389$ ($L_{389}^*(0)/\log_{389}(390) \equiv 355 \pmod{389}$, $\#\Sha_{\mathrm{an}} \equiv 1 \pmod{389}$).
+  \item \emph{All $28$ supersingular primes $p < 100{,}000$:} Using \texttt{supersing\_all.cpp} ($p \in \{107, 599, 1049, \dots, 94343\}$), every prime gives $c_0(\Z) = 0$, $c_1 \equiv 0 \pmod p$, and $-\!c_2^+ \equiv \Reg_\omega \not\equiv 0 \pmod p$, giving $\#\Sha_{\mathrm{an}} \equiv 1 \pmod p$ and $\Sha[p^\infty] = 0$.
+  \item \emph{All $195$ anomalous primes $5 \le p \le 62{,}000{,}000$:} Every anomalous prime satisfies $v_p(\Reg_p) = 0$, preventing anomalous regulator collapse.
+  \item \emph{Ordinary extension $[48{,}859, 50{,}000)$ ($109$ primes):} Running \texttt{ordinary\_50k.cpp} with exact-guarded SIMD Euclidean modular reduction settles all $109$ good ordinary non-anomalous primes $48{,}859 \le p \le 49{,}999$ with $c_0(\Z) = 0$, $c_1 = 0$, and $\#\Sha_{\mathrm{an}} \equiv 1 \pmod p$, raising verified $\Sha(\texttt{389a1}/\Q)[p^\infty] = 0$ from $p < 48{,}859$ to all $\pi(50{,}000) = 5{,}133$ primes $p < 50{,}000$.
+\end{itemize}
+
+\section{Pure Lean~4.36.0 Verification and Trusted Computing Base}\label{sec:lean}
+
+To eliminate dependence on unverified C++ or computer-algebra scripts for discrete algebraic, primality, modular-symbol, and regulator certificates, the repository includes a zero-dependency Lean~\texttt{4.36.0} formalization~\cite{deMouraUllrich2021} organized into a four-tier Trusted Computing Base (TCB):
+\begin{description}
+  \item[Tier 1 (\texttt{BSDRank2CertsBase}, \texttt{BSDRank2CertsMid}, \texttt{BSDRank2Certs})] In-kernel Pocklington/Pratt primality witnesses (\texttt{prime\_113}, \texttt{prime\_673}, \dots, \texttt{prime\_50021}, \texttt{prime\_32667367}), complete $\mathbb{P}^1(\F_N)$ modular-symbol tables and Hecke $T_2$ identities (\texttt{tables\_and\_manin\_T2\_certified}), $5{,}671$ continued-fraction terms for $L_{107}^+$ (\texttt{supersing\_p107\_kernel\_certified}), and the Kurihara $p=7$ sum (\texttt{kurihara\_p7\_kernel\_certified}).
+  \item[Tier 2 (\texttt{BSDRank2} \S0--\S6a)] Abstract rank-2 BSD structural theorems, $O(\log p)$ division-polynomial height ladders for $p_1 = 16{,}231$ and $p_2 = 32{,}667{,}367$ with Hasse-window pinning, strict primitive-root checks (\texttt{checkPrimRoot} / \texttt{checkDlogWalk}), simultaneous double degeneracy on \texttt{709a1} at $p=5,7$, quintic Kolyvagin point \texttt{kolyvagin\_d7\_p5\_l19\_kernel\_certified}, and completeness of the $109$-prime cover \texttt{primes\_in\_48859\_50000\_complete}.
+  \item[Tier 3 (\texttt{BSDRank2} \S6b Specification Bridges)] Explicitly typed interface axioms (e.g., \texttt{maninBridge}, \texttt{kuriharaP5Bridge}, \texttt{kuriharaP7Bridge}, \texttt{supersingBridge\_p107}, \texttt{steinWuthrich389}, \texttt{excludedSettled389}, \texttt{ordinary50kSettled389}, and Skinner--Urban $p^k \mid c_2(L_p)$), binding concrete kernel theorems directly to semantic propositions without \texttt{unfold} or quantifier loopholes.
+  \item[Tier 4 (\texttt{Audit.lean} \& \texttt{OpenConjecture.lean})] \texttt{Audit.lean} prints $\#\text{print axioms}$ across all $55$ exported theorems; \texttt{BSDRank2} and \texttt{Audit} compile with zero warnings, zero \texttt{sorryAx}, zero \texttt{native\_decide} (\texttt{Lean.ofReduceBool}), and zero \texttt{Lean.trustCompiler}. The single open conjecture \texttt{sha389\_finite : ShaFinite E389} is isolated in \texttt{OpenConjecture.lean}.
+\end{description}
+
+\section{Interface Consistency and Non-Derivability Audit (\S7)}\label{sec:audit-indep}
+
+Section~7 of \texttt{BSDRank2.lean} performs an internal interface-consistency and non-derivability audit on the hypotheses of \S6b, packaged into a type \texttt{Section6Axioms E}. We explicitly distinguish this formal type-theoretic audit from an arithmetic proof in ZFC:
+\begin{itemize}
+  \item \emph{Consistency} (\texttt{section6\_axioms\_consistent}): Exhibiting a concrete record \texttt{goodModel} where $\Sha[p^\infty] = 0$ holds uniformly shows that the \S6b interface axioms are mutually consistent.
+  \item \emph{Non-derivability of global finiteness} (\texttt{section6\_axioms\_independent\_of\_shaFinite}): Exhibiting \texttt{counterModel}, in which all local prime-by-prime conditions on $p < 50{,}000$ and the $28$ supersingular primes $< 100{,}000$ hold while \texttt{shaZero} is falsified at the first unverified boundary prime $p_0 = 50{,}021 = \mathrm{nextprime}(50{,}000)$, machine-checks that global finiteness \texttt{ShaFinite E389} cannot be syntactically derived from the \S6b interface axioms alone.
+\end{itemize}
+
+\section{Reproducibility Appendix}\label{sec:repro}
+
+The entire verification suite is organized under an archival build with two execution profiles:
+\begin{enumerate}
+  \item \emph{Fast self-contained gate} (\texttt{make verify-fast} $\approx 15$--$20$~min dominated by pure Lean kernel elaboration): Runs PARI/GP provenance checks (\texttt{export\_and\_verify\_inputs.gp}), pure-Python big-integer cross-checks (\texttt{crosscheck\_independent.py}), standalone GP checks, dual AVX2+FMA and portable scalar (\texttt{-mno-avx2 -mno-fma}) C++ self-tests, Lean~4 \texttt{BSDRank2 + Audit} build and axiom audit, structural LaTeX validation, and \texttt{sha256sum -c MANIFEST.sha256}.
+  \item \emph{Full sweep} (\texttt{make verify-full}): Re-executes the complete $8$-curve $10^5$ atlas, all $419$ Harvey benchmarks, all $28$ supersingular primes $< 100{,}000$, all $109$ ordinary primes in $[48{,}859, 50{,}000)$, and all $12$ Pollack--Stevens $\pmod{p^2}$ evaluations including \texttt{563a1@15773}.
+\end{enumerate}
+
+The modular-symbol input tables have SHA-256 digests:
+\begin{itemize}
+  \item \texttt{data/p1\_433a1.txt} ($996$~B): \texttt{59d73ee5407907dd276c17906c302bc09a2ea48728ce4819b73b9acd5d68e537}
+  \item \texttt{data/p1\_563a1.txt} ($1262$~B): \texttt{6426f0a489537b575c8a409bc7901c3f7d3542fb91cfb5103868d4785efb6ed3}
+  \item \texttt{data/p1\_571b1.txt} ($1316$~B): \texttt{aa66d6211b3bc5d442f7f4b022094b24ebe530ad31b6d6beab1a42d57e9d318b}
+  \item \texttt{data/p1\_997c1.txt} ($2278$~B): \texttt{8adc387e5420d9248bc4c2474161143de521f89146571b19e4a42fdd6034b765}
+\end{itemize}
+
+\bibliographystyle{amsplain}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,17 @@
+build/
+.lake/
+*.olean
+*.ilean
+*.trace
+checkpoints/*.bin
+checkpoints/*.tmp
+results/ps_563a1_15773.log
+/tmp/
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.pdf
+*.toc
+*.synctex.gz
