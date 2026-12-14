@@ -7,9 +7,11 @@ license:
   - MIT
   - CC-BY-4.0
 authors:
-  - family-names: "[Author Name]"
-    orcid: "https://orcid.org/0000-0000-0000-0000"
-    email: "[author@example.org]"
+  - given-names: "Mus'ab"
+    family-names: "Banat"
+    affiliation: "Independent Researcher"
+    orcid: "https://orcid.org/0000-0001-9132-3849"
+    email: "mossab748@gmail.com"
 abstract: >-
   Archival code, precomputed modular-symbol tables, PARI/GP and C++ verification
   suites, and pure Lean 4.36.0 machine-checked kernel proofs establishing Sha[p^oo] = 0

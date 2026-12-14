@@ -2,7 +2,7 @@
 
 Reproducible archival suite combining **PARI/GP**, dual-path **C++ (AVX2+FMA and portable scalar fallback)**, **pure Python stdlib `BigInt`**, **SageMath**, and **pure Lean 4.36.0** (zero external dependencies, zero `native_decide`, zero `sorry` in `BSDRank2` / `Audit`) to verify Shafarevich–Tate vanishing $\mathrm{Sha}(E/\mathbb{Q})[p^\infty] = 0$ and $p$-adic Birch–Swinnerton-Dyer congruences on rank-two prime-conductor elliptic curves.
 
-> **Author Submission Placeholders:** Replace `[Author Name]`, `[Affiliation]`, `[author@example.org]`, and ORCID `0000-0000-0000-0000` in [`CITATION.cff`](CITATION.cff), [`paper/main.tex`](paper/main.tex), [`web/bsd_rank2_explorer.html`](web/bsd_rank2_explorer.html), and below prior to archival DOI minting or submission.
+**Author:** Mus'ab Banat (Independent Researcher) · ORCID: [`0000-0001-9132-3849`](https://orcid.org/0000-0001-9132-3849) · Email: `mossab748@gmail.com`
 
 ---
 
@@ -99,4 +99,4 @@ make verify-full
 
 - **Code & Lean 4 formalization:** MIT License ([`LICENSE`](LICENSE)).
 - **Manuscript, modular-symbol data, & result logs:** CC-BY-4.0 ([`LICENSE`](LICENSE)).
-- Cite via [`CITATION.cff`](CITATION.cff) after filling in `[Author Name]`, `[Affiliation]`, `[author@example.org]`, and ORCID.
+- Cite via [`CITATION.cff`](CITATION.cff) (Mus'ab Banat, ORCID [`0000-0001-9132-3849`](https://orcid.org/0000-0001-9132-3849)).
