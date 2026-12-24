@@ -3,9 +3,8 @@ message: "If you use this software, Lean 4 formalization, or manuscript, please 
 title: "Computational and Formal Verification of Shafarevich-Tate Finiteness on Rank-2 Prime-Conductor Elliptic Curves"
 version: "1.0.0"
 date-released: 2026-12-06
-license:
-  - MIT
-  - CC-BY-4.0
+license: MIT
+repository-code: "https://github.com/Musab-Banat/bsd_rank2"
 authors:
   - given-names: "Mus'ab"
     family-names: "Banat"
